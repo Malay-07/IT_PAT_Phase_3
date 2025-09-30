@@ -1,8 +1,2 @@
-JohnD,johnD,John,Doe,johndoe@gmail.com,0121231234,User
 JamieS,jamieS,Jamie,Singh,jamieSingh@gmail.com,0120120123
 alice,adminpass,Alice,John,alice@example.com,0987654321,Admin
-
-Bun,bun,Bunny,Bun,bun@gmail.com,1234567891
-Mista,mista,Mista,Balu,mistabalu@gmail.com,0123456789,Admin
-Mouse,mouse,Mouse,Cheese,mouseCheese@gmail.com,0720992583,User
-Raval,parrot,Raval,Bird,raval@gmail.com,0123456789,Admin

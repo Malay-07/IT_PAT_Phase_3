@@ -22,26 +22,38 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * TrackReportPage class - Displays a list of reported issues and their statuses.
+ * Allows regular users to view progress, while Admins can update issue statuses.
+ * Issues are read from and written back to "reports.txt".
+ */
 public class TrackReportPage extends JFrame {
-    private User currentUser;
-    private JComboBox<String> issueDropdown;
-    private JComboBox<String> statusDropdown; // only for Admin
-    private JPanel flowPanel;
-    private Map<String, String> issueStatusMap = new HashMap<>();
-    private Map<String, String> issueKeyMap = new HashMap<>(); // ✅ display -> unique key
-    private long reportsLastModified = 0L;
-    private boolean suppressEvents = false; // avoid firing events during model reload
+    private User currentUser;                      // logged-in user
+    private JComboBox<String> issueDropdown;       // dropdown to select an issue
+    private JComboBox<String> statusDropdown;      // dropdown to update status (Admin only)
+    private JPanel flowPanel;                      // panel showing issue status flow
+    private Map<String, String> issueStatusMap = new HashMap<>(); // key → status
+    private Map<String, String> issueKeyMap = new HashMap<>();    // display text → unique key
+    private long reportsLastModified = 0L;         // track file timestamp for auto-refresh
+    private boolean suppressEvents = false;        // prevents triggering events during reload
 
+    /**
+     * Constructor for TrackReportPage.
+     * Builds the UI for tracking reports and sets up auto-refresh.
+     *
+     * @param user The logged-in user (determines if Admin controls are shown).
+     */
     public TrackReportPage(User user) {
         this.currentUser = user;
 
+        // ----- Frame setup -----
         setTitle("InfraConnect - Track Report");
         setSize(400, 650);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
         setLayout(new BorderLayout());
 
-        // ---------- Header ----------
+        // ----- Header with title and profile icon -----
         JPanel headerPanel = new JPanel(new BorderLayout());
         headerPanel.setBackground(new Color(50, 150, 250));
         headerPanel.setPreferredSize(new Dimension(400, 60));
@@ -50,13 +62,13 @@ public class TrackReportPage extends JFrame {
         titleLabel.setFont(new Font("Arial", Font.BOLD, 22));
         titleLabel.setForeground(Color.WHITE);
 
-        // ✅ Profile Circle with Emoji
+        // Profile icon circle
         JPanel circlePanel = new JPanel() {
             @Override
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
                 g.setColor(Color.WHITE);
-                g.fillOval(0, 0, getWidth(), getHeight());
+                g.fillOval(0, 0, getWidth(), getHeight()); // draw circle
             }
         };
         circlePanel.setPreferredSize(new Dimension(45, 45));
@@ -67,6 +79,7 @@ public class TrackReportPage extends JFrame {
         profileLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         circlePanel.add(profileLabel, BorderLayout.CENTER);
 
+        // Clicking profile → go to ProfilePage
         circlePanel.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
             public void mouseClicked(java.awt.event.MouseEvent e) {
@@ -79,7 +92,7 @@ public class TrackReportPage extends JFrame {
         headerPanel.add(circlePanel, BorderLayout.EAST);
         add(headerPanel, BorderLayout.NORTH);
 
-        // ---------- Load issues ----------
+        // ----- Load issues from file -----
         List<String> issues = loadIssuesFromFile();
 
         issueDropdown = new JComboBox<>(issues.toArray(new String[0]));
@@ -94,6 +107,7 @@ public class TrackReportPage extends JFrame {
         JPanel topCenterPanel = new JPanel(new BorderLayout());
         topCenterPanel.add(dropdownPanel, BorderLayout.NORTH);
 
+        // Status flow visualization
         flowPanel = new JPanel();
         flowPanel.setLayout(new BoxLayout(flowPanel, BoxLayout.Y_AXIS));
         flowPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
@@ -101,10 +115,11 @@ public class TrackReportPage extends JFrame {
 
         add(topCenterPanel, BorderLayout.CENTER);
 
-        // ---------- Bottom Controls ----------
+        // ----- Bottom Controls -----
         JPanel bottomPanel = new JPanel();
         bottomPanel.setLayout(new BoxLayout(bottomPanel, BoxLayout.Y_AXIS));
 
+        // Admin-only: change issue status
         if ("Admin".equalsIgnoreCase(currentUser.getRole())) {
             JPanel statusPanel = new JPanel();
             statusPanel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
@@ -114,13 +129,19 @@ public class TrackReportPage extends JFrame {
 
             updateButton.addActionListener(e -> {
                 String display = (String) issueDropdown.getSelectedItem();
-                String issueKey = issueKeyMap.get(display); // ✅ lookup unique key
+                String issueKey = issueKeyMap.get(display);
                 String newStatus = (String) statusDropdown.getSelectedItem();
 
                 if (issueKey != null && !issueKey.equals("No issues available")) {
+                    // Update status in memory
                     issueStatusMap.put(issueKey, newStatus);
+
+                    // Save back to file
                     saveAllReports();
+
+                    // Refresh flow display
                     updateFlow(issueKey);
+
                     if (statusDropdown != null) {
                         statusDropdown.setSelectedItem(newStatus);
                     }
@@ -134,6 +155,7 @@ public class TrackReportPage extends JFrame {
             bottomPanel.add(statusPanel);
         }
 
+        // Back button to HomePage
         JPanel footerPanel = new JPanel();
         footerPanel.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
         JButton backButton = new JButton("← Back to Home");
@@ -148,9 +170,9 @@ public class TrackReportPage extends JFrame {
 
         add(bottomPanel, BorderLayout.SOUTH);
 
-        // ---------- Listeners ----------
+        // ----- Dropdown listener -----
         issueDropdown.addActionListener(e -> {
-            if (suppressEvents) return;
+            if (suppressEvents) return; // prevent firing during reload
             String display = (String) issueDropdown.getSelectedItem();
             String issueKey = issueKeyMap.get(display);
             updateFlow(issueKey);
@@ -159,6 +181,7 @@ public class TrackReportPage extends JFrame {
             }
         });
 
+        // Show first issue by default (if any exist)
         if (!issues.isEmpty()) {
             String firstDisplay = issues.get(0);
             String firstKey = issueKeyMap.get(firstDisplay);
@@ -168,7 +191,7 @@ public class TrackReportPage extends JFrame {
             }
         }
 
-        // ---------- Auto-refresh ----------
+        // ----- Auto-refresh reports.txt -----
         Timer refreshTimer = new Timer(2000, e -> {
             File f = new File("reports.txt");
             long lm = f.exists() ? f.lastModified() : 0L;
@@ -179,7 +202,12 @@ public class TrackReportPage extends JFrame {
         refreshTimer.start();
     }
 
-    // update the three-step flow
+    /**
+     * Updates the flow diagram for a given issue key.
+     * Shows "Submitted → In Progress → Resolved" with highlighting.
+     *
+     * @param issueKey Unique issue identifier ("issue|location").
+     */
     private void updateFlow(String issueKey) {
         flowPanel.removeAll();
 
@@ -194,18 +222,20 @@ public class TrackReportPage extends JFrame {
             JLabel inProgress = new JLabel("⏳ In Progress", JLabel.CENTER);
             JLabel resolved = new JLabel("✅ Resolved", JLabel.CENTER);
 
+            // Styling
             submitted.setFont(new Font("Arial", Font.PLAIN, 20));
             inProgress.setFont(new Font("Arial", Font.PLAIN, 20));
             resolved.setFont(new Font("Arial", Font.PLAIN, 20));
-
             submitted.setAlignmentX(Component.CENTER_ALIGNMENT);
             inProgress.setAlignmentX(Component.CENTER_ALIGNMENT);
             resolved.setAlignmentX(Component.CENTER_ALIGNMENT);
 
+            // Default gray
             submitted.setForeground(Color.GRAY);
             inProgress.setForeground(Color.GRAY);
             resolved.setForeground(Color.GRAY);
 
+            // Highlight based on status
             if (status.equalsIgnoreCase("Submitted")) {
                 submitted.setForeground(Color.BLUE);
             } else if (status.equalsIgnoreCase("In Progress")) {
@@ -214,6 +244,7 @@ public class TrackReportPage extends JFrame {
                 resolved.setForeground(new Color(0, 150, 0));
             }
 
+            // Add to panel
             flowPanel.add(submitted);
             flowPanel.add(Box.createRigidArea(new Dimension(0, 40)));
             flowPanel.add(inProgress);
@@ -225,7 +256,11 @@ public class TrackReportPage extends JFrame {
         flowPanel.repaint();
     }
 
-    // ✅ load issues + locations
+    /**
+     * Loads issues and statuses from "reports.txt".
+     *
+     * @return List of display strings ("Issue (Location)")
+     */
     private List<String> loadIssuesFromFile() {
         List<String> issues = new ArrayList<>();
         File file = new File("reports.txt");
@@ -241,12 +276,14 @@ public class TrackReportPage extends JFrame {
                         location = line.substring("Location:".length()).trim();
                     } else if (line.startsWith("Status:") && issue != null) {
                         String status = line.substring("Status:".length()).trim();
+
+                        // Create display + unique key
                         String display = issue + " (" + (location != null ? location : "No location") + ")";
-                        issueKeyMap.put(display, issue + "|" + location); // unique key
+                        issueKeyMap.put(display, issue + "|" + location);
                         issueStatusMap.put(issue + "|" + location, status);
                         issues.add(display);
 
-                        // reset for next report
+                        // Reset for next report block
                         issue = null;
                         location = null;
                     }
@@ -257,6 +294,7 @@ public class TrackReportPage extends JFrame {
             }
         }
 
+        // If no issues, show placeholder
         if (issues.isEmpty()) {
             issues.add("No issues available");
             issueKeyMap.put("No issues available", "No issues available");
@@ -265,7 +303,10 @@ public class TrackReportPage extends JFrame {
         return issues;
     }
 
-    // reload issues but keep current selection
+    /**
+     * Reloads the issues list from file while preserving
+     * the user's current selection in the dropdown.
+     */
     private void reloadIssuesPreserveSelection() {
         String previousDisplay = (String) issueDropdown.getSelectedItem();
 
@@ -273,7 +314,7 @@ public class TrackReportPage extends JFrame {
         issueKeyMap.clear();
         List<String> newIssues = loadIssuesFromFile();
 
-        suppressEvents = true;
+        suppressEvents = true; // prevent triggering during update
         issueDropdown.setModel(new DefaultComboBoxModel<>(newIssues.toArray(new String[0])));
 
         if (previousDisplay != null && newIssues.contains(previousDisplay)) {
@@ -293,7 +334,10 @@ public class TrackReportPage extends JFrame {
         suppressEvents = false;
     }
 
-    // ✅ write updated statuses back to reports.txt
+    /**
+     * Saves all updated statuses back to "reports.txt".
+     * Reads the file, updates Status lines, and rewrites it.
+     */
     private void saveAllReports() {
         File file = new File("reports.txt");
         if (!file.exists()) return;
@@ -317,7 +361,7 @@ public class TrackReportPage extends JFrame {
                 }
             }
         } catch (IOException ex) {
-            return;
+            return; // fail silently
         }
 
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(file))) {

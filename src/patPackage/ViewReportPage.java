@@ -14,16 +14,28 @@ import java.io.*;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * ViewReportPage
+ * ------------------------
+ * This page allows users to view all reported infrastructure issues.
+ * Issues are read from a file (reports.txt) and displayed in a scrollable list.
+ * The user can filter reports by category (Water, Electricity, Roads, Other).
+ * A profile button in the header navigates to the ProfilePage.
+ */
 public class ViewReportPage extends JFrame {
 
-    private JPanel issuesPanel;        // panel to hold issue blocks
-    private List<String> allIssues;    // keep all reports in memory
-    private User currentUser;          // keep logged-in user
+    private JPanel issuesPanel;        // Panel to hold the displayed issues
+    private List<String> allIssues;    // Stores all issues loaded from file
+    private User currentUser;          // The currently logged-in user
 
-    // Constructor takes User
+    /**
+     * Constructor
+     * @param user (User) - the logged-in user, needed for navigation to profile and home
+     */
     public ViewReportPage(User user) {
         this.currentUser = user;
 
+        // Frame setup
         setTitle("InfraConnect - View Issues");
         setSize(400, 700); // Phone-friendly window size
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -40,12 +52,12 @@ public class ViewReportPage extends JFrame {
         titleLabel.setForeground(Color.WHITE);
         headerPanel.add(titleLabel, BorderLayout.CENTER);
 
-        // ✅ Profile Circle with Emoji
+        //  Profile Circle with Emoji (clickable)
         JPanel circlePanel = new JPanel() {
             @Override
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
-                g.setColor(Color.WHITE); // white background circle
+                g.setColor(Color.WHITE); // white circular background
                 g.fillOval(0, 0, getWidth(), getHeight());
             }
         };
@@ -57,11 +69,11 @@ public class ViewReportPage extends JFrame {
         profileLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         circlePanel.add(profileLabel, BorderLayout.CENTER);
 
-        // Click event -> open ProfilePage
+        // Click - open ProfilePage
         circlePanel.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
             public void mouseClicked(java.awt.event.MouseEvent e) {
-                dispose();
+                dispose(); // Close current page
                 new ProfilePage(currentUser).setVisible(true);
             }
         });
@@ -70,11 +82,10 @@ public class ViewReportPage extends JFrame {
         add(headerPanel, BorderLayout.NORTH);
 
         // ---------- Main Panel with dropdown + issues list ----------
-        JPanel mainPanel = new JPanel();
-        mainPanel.setLayout(new BorderLayout());
+        JPanel mainPanel = new JPanel(new BorderLayout());
         mainPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
 
-        // Dropdown filter
+        // Dropdown filter for issue categories
         JComboBox<String> issueDropdown = new JComboBox<>(
                 new String[]{"All Issues", "Water", "Electricity", "Roads", "Other"});
         issueDropdown.setFont(new Font("Arial", Font.PLAIN, 16));
@@ -85,7 +96,7 @@ public class ViewReportPage extends JFrame {
         dropdownPanel.add(issueDropdown);
         mainPanel.add(dropdownPanel, BorderLayout.NORTH);
 
-        // Issues Panel (scrollable list)
+        // Panel that holds the list of issues (scrollable)
         issuesPanel = new JPanel();
         issuesPanel.setLayout(new BoxLayout(issuesPanel, BoxLayout.Y_AXIS));
 
@@ -95,10 +106,10 @@ public class ViewReportPage extends JFrame {
 
         add(mainPanel, BorderLayout.CENTER);
 
-        // Load all issues from file
+        // ---------- Load issues from file ----------
         allIssues = loadIssuesFromFile();
 
-        // Initially display all
+        // Initially display all issues
         displayIssues(allIssues);
 
         // Dropdown filter logic
@@ -107,8 +118,10 @@ public class ViewReportPage extends JFrame {
             List<String> filtered = new ArrayList<>();
 
             if ("All Issues".equals(selected)) {
+                // Show everything
                 filtered = allIssues;
             } else {
+                // Filter based on keywords in issue text
                 for (String issueBlock : allIssues) {
                     String lower = issueBlock.toLowerCase();
                     if (selected.equals("Water") && lower.contains("water")) {
@@ -117,7 +130,8 @@ public class ViewReportPage extends JFrame {
                         filtered.add(issueBlock);
                     } else if (selected.equals("Roads") && (lower.contains("pothole") || lower.contains("road") || lower.contains("street"))) {
                         filtered.add(issueBlock);
-                    } else if (selected.equals("Other") && !(lower.contains("water") || lower.contains("electric") || lower.contains("road") || lower.contains("street"))) {
+                    } else if (selected.equals("Other") &&
+                            !(lower.contains("water") || lower.contains("electric") || lower.contains("road") || lower.contains("street"))) {
                         filtered.add(issueBlock);
                     }
                 }
@@ -125,7 +139,7 @@ public class ViewReportPage extends JFrame {
             displayIssues(filtered);
         });
 
-        // Back Button
+        // ---------- Back Button ----------
         JButton backButton = new JButton("← Back to Home");
         backButton.setFont(new Font("Arial", Font.PLAIN, 16));
         backButton.setFocusPainted(false);
@@ -136,16 +150,21 @@ public class ViewReportPage extends JFrame {
         add(backButton, BorderLayout.SOUTH);
     }
 
-    // Display issues nicely in the panel
+    /**
+     * Display issues in the panel
+     * @param issues (List<String>) - list of issue blocks to display
+     */
     private void displayIssues(List<String> issues) {
         issuesPanel.removeAll();
 
         if (issues.isEmpty()) {
+            // Show "no issues" message if empty
             JLabel noIssuesLabel = new JLabel("No issues found.");
             noIssuesLabel.setFont(new Font("Arial", Font.ITALIC, 16));
             noIssuesLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
             issuesPanel.add(noIssuesLabel);
         } else {
+            // Display each issue as a styled JTextArea
             for (String issue : issues) {
                 JTextArea issueArea = new JTextArea(issue);
                 issueArea.setFont(new Font("Arial", Font.PLAIN, 14));
@@ -156,7 +175,7 @@ public class ViewReportPage extends JFrame {
                 issueArea.setBackground(new Color(250, 250, 250));
 
                 issuesPanel.add(issueArea);
-                issuesPanel.add(Box.createRigidArea(new Dimension(0, 15)));
+                issuesPanel.add(Box.createRigidArea(new Dimension(0, 15))); // spacing
             }
         }
 
@@ -164,7 +183,10 @@ public class ViewReportPage extends JFrame {
         issuesPanel.repaint();
     }
 
-    // Load issues from reports.txt
+    /**
+     * Loads all reported issues from "reports.txt"
+     * @return (List<String>) - each issue block as a string
+     */
     private List<String> loadIssuesFromFile() {
         List<String> issues = new ArrayList<>();
         File file = new File("reports.txt");
@@ -175,17 +197,20 @@ public class ViewReportPage extends JFrame {
                 String line;
                 while ((line = reader.readLine()) != null) {
                     if (line.startsWith("----------------")) {
+                        // Reached separator between issues → store collected block
                         issues.add(issueBlock.toString().trim());
-                        issueBlock.setLength(0);
+                        issueBlock.setLength(0); // reset for next
                     } else {
                         issueBlock.append(line).append("\n");
                     }
                 }
+                // Add last issue if no separator at end
                 if (issueBlock.length() > 0) {
                     issues.add(issueBlock.toString().trim());
                 }
             } catch (IOException e) {
-                JOptionPane.showMessageDialog(this, "Error reading reports: " + e.getMessage(),
+                JOptionPane.showMessageDialog(this,
+                        "Error reading reports: " + e.getMessage(),
                         "Error", JOptionPane.ERROR_MESSAGE);
             }
         }

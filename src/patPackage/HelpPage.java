@@ -14,10 +14,24 @@ import java.io.*;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * HelpPage
+ * ------------------------
+ * This page provides help features:
+ *  - For normal users: access to an FAQ section and ability to submit feedback.
+ *  - For admins: view a list of all submitted feedback.
+ * 
+ * Feedback is stored in "feedback.txt". Each entry includes the username and message.
+ */
 public class HelpPage extends JFrame {
 
-    private User currentUser; // ✅ keep logged-in user
+    private User currentUser; // Keeps the logged-in user for navigation and personalization
 
+    /**
+     * Constructor for HelpPage
+     * @param user (User) - the currently logged-in user
+     *                Determines if "User" or "Admin" mode should be shown.
+     */
     public HelpPage(User user) {
         this.currentUser = user;
 
@@ -38,12 +52,12 @@ public class HelpPage extends JFrame {
         titleLabel.setForeground(Color.WHITE);
         headerPanel.add(titleLabel, BorderLayout.CENTER);
 
-        // ✅ Profile Circle with Emoji
+        //  Profile circle with emoji (clickable)
         JPanel circlePanel = new JPanel() {
             @Override
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
-                g.setColor(Color.WHITE); // white background circle
+                g.setColor(Color.WHITE); // White background circle
                 g.fillOval(0, 0, getWidth(), getHeight());
             }
         };
@@ -55,11 +69,11 @@ public class HelpPage extends JFrame {
         profileLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         circlePanel.add(profileLabel, BorderLayout.CENTER);
 
-        // Click event -> open ProfilePage
+        // On click - navigate to ProfilePage
         circlePanel.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
             public void mouseClicked(java.awt.event.MouseEvent e) {
-                dispose();
+                dispose(); // Close current page
                 new ProfilePage(currentUser).setVisible(true);
             }
         });
@@ -67,14 +81,14 @@ public class HelpPage extends JFrame {
         headerPanel.add(circlePanel, BorderLayout.EAST);
         add(headerPanel, BorderLayout.NORTH);
 
-        // ---------- Center panel ----------
+        // ---------- Center panel (different for User vs Admin) ----------
         JPanel centerPanel = new JPanel();
         centerPanel.setLayout(new BoxLayout(centerPanel, BoxLayout.Y_AXIS));
         centerPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
 
         // --- USER MODE ---
         if (!"Admin".equalsIgnoreCase(currentUser.getRole())) {
-            // Show FAQ button only for users
+            // FAQ button
             JButton faqButton = new JButton("FAQ");
             faqButton.setAlignmentX(Component.CENTER_ALIGNMENT);
             faqButton.setMaximumSize(new Dimension(250, 40));
@@ -82,7 +96,7 @@ public class HelpPage extends JFrame {
             centerPanel.add(faqButton);
             centerPanel.add(Box.createRigidArea(new Dimension(0, 20)));
 
-            // Feedback block for user
+            // Feedback input block
             JLabel feedbackLabel = new JLabel("Feedback Block");
             feedbackLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
             feedbackLabel.setFont(new Font("Arial", Font.BOLD, 16));
@@ -97,25 +111,29 @@ public class HelpPage extends JFrame {
             centerPanel.add(scrollPane);
             centerPanel.add(Box.createRigidArea(new Dimension(0, 15)));
 
+            // Submit feedback button
             JButton submitFeedbackButton = new JButton("Submit Feedback");
             submitFeedbackButton.setAlignmentX(Component.CENTER_ALIGNMENT);
             submitFeedbackButton.setMaximumSize(new Dimension(200, 40));
             submitFeedbackButton.addActionListener(e -> {
                 String feedback = feedbackArea.getText().trim();
                 if (feedback.isEmpty()) {
-                    JOptionPane.showMessageDialog(this, "Please enter feedback before submitting.",
+                    // Prevent empty submissions
+                    JOptionPane.showMessageDialog(this,
+                            "Please enter feedback before submitting.",
                             "Warning", JOptionPane.WARNING_MESSAGE);
                 } else {
                     saveFeedbackToFile(currentUser.getUsername(), feedback);
-                    JOptionPane.showMessageDialog(this, "Thank you for your feedback!",
+                    JOptionPane.showMessageDialog(this,
+                            "Thank you for your feedback!",
                             "Submitted", JOptionPane.INFORMATION_MESSAGE);
-                    feedbackArea.setText(""); // clear
+                    feedbackArea.setText(""); // Clear after submission
                 }
             });
             centerPanel.add(submitFeedbackButton);
 
         } else {
-            // --- ADMIN MODE (see feedback list) ---
+            // --- ADMIN MODE (see all feedbacks) ---
             JLabel adminLabel = new JLabel("User Feedbacks:");
             adminLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
             adminLabel.setFont(new Font("Arial", Font.BOLD, 16));
@@ -132,7 +150,7 @@ public class HelpPage extends JFrame {
             feedbackScroll.setMaximumSize(new Dimension(350, 500));
             centerPanel.add(feedbackScroll);
 
-            // Load feedbacks from file
+            // Load feedbacks from file for display
             List<String> feedbacks = loadFeedbackFromFile();
             if (feedbacks.isEmpty()) {
                 feedbackDisplay.setText("No feedback submitted yet.");
@@ -158,19 +176,31 @@ public class HelpPage extends JFrame {
         add(backButton, BorderLayout.SOUTH);
     }
 
-    // ✅ Save feedback with username
+    /**
+     * Save user feedback into "feedback.txt".
+     * Each entry includes username, feedback text, and a separator line.
+     *
+     * @param username (String) - the user submitting feedback
+     * @param feedback (String) - the feedback text
+     */
     private void saveFeedbackToFile(String username, String feedback) {
         try (FileWriter writer = new FileWriter("feedback.txt", true)) {
             writer.write("User: " + username + "\n");
             writer.write("Feedback: " + feedback + "\n");
             writer.write("---------------------------\n");
         } catch (IOException e) {
-            JOptionPane.showMessageDialog(this, "Error saving feedback: " + e.getMessage(),
+            JOptionPane.showMessageDialog(this,
+                    "Error saving feedback: " + e.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    // ✅ Load feedbacks (for admin view)
+    /**
+     * Load all feedback entries from "feedback.txt".
+     * Feedbacks are grouped by the separator line "---------------------------".
+     *
+     * @return (List<String>) - list of feedback entries as text blocks
+     */
     private List<String> loadFeedbackFromFile() {
         List<String> feedbacks = new ArrayList<>();
         File file = new File("feedback.txt");
@@ -181,21 +211,26 @@ public class HelpPage extends JFrame {
             String line;
             while ((line = reader.readLine()) != null) {
                 if (line.equals("---------------------------")) {
-                    feedbacks.add(sb.toString().trim());
-                    sb.setLength(0);
+                    feedbacks.add(sb.toString().trim()); // Save completed block
+                    sb.setLength(0); // Reset buffer
                 } else {
                     sb.append(line).append("\n");
                 }
             }
+            // Add last feedback if file didn't end with separator
             if (sb.length() > 0) feedbacks.add(sb.toString().trim());
         } catch (IOException e) {
-            JOptionPane.showMessageDialog(this, "Error reading feedback: " + e.getMessage(),
+            JOptionPane.showMessageDialog(this,
+                    "Error reading feedback: " + e.getMessage(),
                     "Error", JOptionPane.ERROR_MESSAGE);
         }
         return feedbacks;
     }
 
-    // ✅ FAQ popup (only for Users)
+    /**
+     * Show FAQ popup dialog for users.
+     * Provides predefined Q&A in a scrollable panel.
+     */
     private void openFAQDialog() {
         JDialog faqDialog = new JDialog(this, "Frequently Asked Questions", true);
         faqDialog.setSize(350, 300);
@@ -205,6 +240,7 @@ public class HelpPage extends JFrame {
         faqPanel.setLayout(new BoxLayout(faqPanel, BoxLayout.Y_AXIS));
         faqPanel.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
 
+        // Predefined list of FAQ Q&A pairs
         String[][] faqList = {
                 {"Q: How do I report an issue?", "A: Go to the Report tab, fill the form, and submit."},
                 {"Q: Can I upload images?", "A: Yes, you can attach images when reporting an issue."},
@@ -212,6 +248,7 @@ public class HelpPage extends JFrame {
                 {"Q: How is my feedback used?", "A: Feedback helps improve city services and the app."}
         };
 
+        // Add each Q&A block
         for (String[] qa : faqList) {
             JLabel question = new JLabel(qa[0]);
             question.setFont(new Font("Arial", Font.BOLD, 14));
